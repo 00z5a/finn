@@ -601,7 +601,7 @@ compilation transformations?
 
     def kernel_object(
         self,
-        cls: str,
+        cls: str | None,
         name: str,
         args: Sequence[str],
         pragmas: Sequence[str] = (),
@@ -612,10 +612,18 @@ compilation transformations?
         ``pragmas`` on the object (e.g. a storage binding of one of its members) and
         the call of its ``execute()``. The object itself is declared at namespace
         scope (code_gen_dict["$KERNELOBJECTS$"]), so that its initialization needs no
-        guard. A kernel without state (``reset`` False: finn::Move, finn::Dup, the DMA
-        kernels, ...) has no rst and gets no reset. ``name`` must not clash with a
-        namespace-scope name of the generated code or of finn-hlslib."""
-        self.code_gen_dict.setdefault("$KERNELOBJECTS$", []).append("static %s  %s;" % (cls, name))
+        guard. ``cls`` None leaves the object to a definition of its own, which
+        precedes the top: a kernel with initial memory contents (finn::Thresholding)
+        is defined by its generated parameter header with an aggregate initializer,
+        which must be spelled out at the definition for Vitis HLS to keep the
+        storage binding of the memories. A kernel without state (``reset`` False:
+        finn::Move, finn::Dup, the DMA kernels, ...) has no rst and gets no reset.
+        ``name`` must not clash with a namespace-scope name of the generated code or
+        of finn-hlslib."""
+        if cls is not None:
+            self.code_gen_dict.setdefault("$KERNELOBJECTS$", []).append(
+                "static %s  %s;" % (cls, name)
+            )
         lines = reset_line(name) if reset else []
         lines += pragmas
         lines.append("%s.execute(%s);" % (name, ", ".join(args)))
